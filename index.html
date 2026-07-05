@@ -52,8 +52,28 @@
     background: #FAFAF8; font-family: inherit; color: var(--text);
   }
   input[type="text"] { flex: 1; }
-  input:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+  select {
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    background: #FAFAF8; font-family: inherit; color: var(--text); flex: 1;
+  }
+  input:focus, select:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); }
   button { cursor: pointer; font-family: inherit; }
+  .btn-add-task {
+    background: var(--text); color: white; border: none; border-radius: 10px; padding: 0 16px; font-size: 14px; font-weight: 500;
+  }
+  .btn-add-task:hover { background: #2E3532; }
+  .task-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .task-row:last-child { border-bottom: none; }
+  .task-row:first-child { border-top: 1px solid var(--border); }
+  .task-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .task-icon-btn { background: none; border: none; padding: 4px; color: var(--muted); display: flex; }
+  .task-icon-btn:hover { color: var(--text); }
+  .task-icon-btn.danger:hover { color: #c0392b; }
+  .task-edit-input {
+    flex: 1; border: 1px solid var(--accent); border-radius: 8px; padding: 5px 8px; font-size: 14px; font-family: inherit; margin-right: 8px;
+  }
+  .tasks-empty { font-size: 13px; color: var(--muted); font-style: italic; padding: 8px 0 0; }
   .btn-primary {
     width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
     background: var(--text); color: white; border: none; border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 500; margin-top: 12px;
@@ -106,6 +126,17 @@
     <p class="subtitle">Task → start → stop. Everything saves automatically.</p>
   </header>
 
+  <div style="margin-bottom: 20px;">
+    <div class="section-label">Tasks</div>
+    <div class="card" id="tasksCard" style="margin-bottom:0;">
+      <div class="row">
+        <input type="text" id="newTaskInput" placeholder="New task name..." />
+        <button class="btn-add-task" id="addTaskBtn">Add</button>
+      </div>
+      <div id="tasksList" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
   <div class="card" id="timerCard"></div>
 
   <div class="card total-card">
@@ -130,6 +161,7 @@
 <script>
 const STORAGE_KEY = "pustox_time_entries_v1";
 const LOGO_KEY = "pustox_logo_v1";
+const TASKS_KEY = "pustox_tasks_v1";
 
 function pad(n) { return String(n).padStart(2, "0"); }
 function fmtDuration(ms) {
@@ -146,11 +178,18 @@ function monthLabel(key) {
 }
 
 let state = { entries: [], active: null };
+let tasks = [];
+let editingTaskId = null;
+let selectedTaskId = null;
 
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) state = JSON.parse(raw);
+  } catch(e) { console.error(e); }
+  try {
+    const rawTasks = localStorage.getItem(TASKS_KEY);
+    if (rawTasks) tasks = JSON.parse(rawTasks);
   } catch(e) { console.error(e); }
   const logo = localStorage.getItem(LOGO_KEY);
   if (logo) showLogo(logo);
@@ -158,6 +197,90 @@ function load() {
 function save() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
+function saveTasks() {
+  localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+}
+
+function addTask(name) {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  tasks.push({ id: `t${Date.now()}`, name: trimmed });
+  saveTasks();
+  renderTasks();
+  renderTimerCard();
+}
+
+function startEditTask(id) {
+  editingTaskId = id;
+  renderTasks();
+}
+
+function saveEditTask(id, newName) {
+  const trimmed = newName.trim();
+  if (trimmed) {
+    const t = tasks.find(t => t.id === id);
+    if (t) t.name = trimmed;
+    saveTasks();
+  }
+  editingTaskId = null;
+  renderTasks();
+  renderTimerCard();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  if (selectedTaskId === id) selectedTaskId = null;
+  saveTasks();
+  renderTasks();
+  renderTimerCard();
+}
+
+function renderTasks() {
+  const list = document.getElementById("tasksList");
+  if (tasks.length === 0) {
+    list.innerHTML = `<div class="tasks-empty">No tasks yet — add one above.</div>`;
+    return;
+  }
+  list.innerHTML = tasks.map(t => {
+    if (editingTaskId === t.id) {
+      return `
+        <div class="task-row">
+          <input type="text" class="task-edit-input" id="editInput-${t.id}" value="${escapeHtml(t.name)}" />
+          <div class="task-actions">
+            <button class="task-icon-btn" onclick="saveEditTask('${t.id}', document.getElementById('editInput-${t.id}').value)" title="Save">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="task-row">
+        <div class="task-name">${escapeHtml(t.name)}</div>
+        <div class="task-actions">
+          <button class="task-icon-btn" onclick="startEditTask('${t.id}')" title="Edit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="task-icon-btn danger" onclick="deleteTask('${t.id}')" title="Delete">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+document.getElementById("addTaskBtn").addEventListener("click", () => {
+  const input = document.getElementById("newTaskInput");
+  addTask(input.value);
+  input.value = "";
+});
+document.getElementById("newTaskInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    addTask(e.target.value);
+    e.target.value = "";
+  }
+});
 
 function showLogo(dataUrl) {
   document.getElementById("logoImg").src = dataUrl;
@@ -194,10 +317,20 @@ let currentDate = todayISO();
 function renderTimerCard() {
   const card = document.getElementById("timerCard");
   if (!state.active) {
+    if (tasks.length === 0) {
+      card.innerHTML = `<div class="tasks-empty" style="padding:8px 0;">Add a task above first, then start the timer here.</div>`;
+      if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+      return;
+    }
+    if (!selectedTaskId || !tasks.find(t => t.id === selectedTaskId)) {
+      selectedTaskId = tasks[0].id;
+    }
     card.innerHTML = `
       <div class="row">
         <input type="date" id="dateInput" value="${currentDate}" />
-        <input type="text" id="taskInput" placeholder="Task name..." />
+        <select id="taskSelect">
+          ${tasks.map(t => `<option value="${t.id}" ${t.id === selectedTaskId ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("")}
+        </select>
       </div>
       <div id="errorMsg" class="error" style="display:none"></div>
       <button class="btn-primary" id="startBtn">
@@ -206,7 +339,7 @@ function renderTimerCard() {
       </button>
     `;
     document.getElementById("dateInput").addEventListener("change", (e) => currentDate = e.target.value);
-    document.getElementById("taskInput").addEventListener("keydown", (e) => { if (e.key === "Enter") startTimer(); });
+    document.getElementById("taskSelect").addEventListener("change", (e) => selectedTaskId = e.target.value);
     document.getElementById("startBtn").addEventListener("click", startTimer);
     if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
   } else {
@@ -233,15 +366,16 @@ function updateLiveTimer() {
 }
 
 function startTimer() {
-  const taskInput = document.getElementById("taskInput");
-  const task = taskInput.value.trim();
+  const select = document.getElementById("taskSelect");
+  const taskId = select.value;
+  const task = tasks.find(t => t.id === taskId);
   const errorEl = document.getElementById("errorMsg");
   if (!task) {
-    errorEl.textContent = "Enter a task name before starting the timer.";
+    errorEl.textContent = "Select a task before starting the timer.";
     errorEl.style.display = "block";
     return;
   }
-  state.active = { task, date: currentDate, startedAt: Date.now() };
+  state.active = { task: task.name, date: currentDate, startedAt: Date.now() };
   save();
   renderTimerCard();
 }
@@ -346,6 +480,7 @@ document.getElementById("exportBtn").addEventListener("click", () => {
 
 // Init
 load();
+renderTasks();
 renderTimerCard();
 renderEntries();
 renderTotals();
