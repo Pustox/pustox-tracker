@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Pustox — Time Tracker</title>
+<meta name="theme-color" content="#1E2422" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="icon" href="./icon-192.png" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F6F3;
+    --card: #FFFFFF;
+    --border: #E4E1D8;
+    --text: #1E2422;
+    --muted: #7A8580;
+    --muted2: #5B6560;
+    --accent: #C9704F;
+    --accent-dark: #B5623F;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 32px 20px 60px; }
+  header { margin-bottom: 28px; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.3px; }
+  .badge { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .subtitle { font-size: 14px; color: var(--muted2); margin: 4px 0 0; }
+  .logo-slot { position: relative; width: 40px; height: 40px; flex-shrink: 0; }
+  .logo-img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); display: block; }
+  .logo-upload-btn { width: 40px; height: 40px; border-radius: 10px; border: 1.5px dashed #C9B8A8; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); }
+  .logo-upload-btn:hover { background: #F0EEE7; }
+  .logo-remove { position: absolute; top: -6px; right: -6px; background: white; border: 1px solid var(--border); border-radius: 50%; width: 16px; height: 16px; display: none; align-items: center; justify-content: center; cursor: pointer; font-size: 10px; line-height: 1; }
+  .logo-slot:hover .logo-remove { display: flex; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .row { display: flex; gap: 8px; }
+  input[type="date"], input[type="text"] {
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    background: #FAFAF8; font-family: inherit; color: var(--text);
+  }
+  input[type="text"] { flex: 1; }
+  input:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+  button { cursor: pointer; font-family: inherit; }
+  .btn-primary {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--text); color: white; border: none; border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 500; margin-top: 12px;
+  }
+  .btn-primary:hover { background: #2E3532; }
+  .btn-stop { background: var(--accent); }
+  .btn-stop:hover { background: var(--accent-dark); }
+  .error { color: #c0392b; font-size: 12px; margin-top: 8px; }
+  .timer-meta { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted2); }
+  .timer-display { font-size: 40px; text-align: center; padding: 16px 0; }
+
+  .total-card { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; }
+  .total-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .total-value { font-size: 26px; font-weight: 600; }
+  .btn-export { display: flex; align-items: center; gap: 6px; font-size: 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: white; }
+  .btn-export:hover { background: #F0EEE7; }
+  .btn-export:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .section-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .empty { font-size: 14px; color: var(--muted); font-style: italic; padding: 24px; text-align: center; border: 1px dashed var(--border); border-radius: 14px; }
+  .entry { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; font-size: 14px; margin-bottom: 8px; }
+  .entry-task { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry-date { font-size: 12px; color: var(--muted); }
+  .entry-duration { color: var(--muted2); margin: 0 16px; }
+  .entry-delete { background: none; border: none; color: var(--accent-dark); padding: 4px; }
+  .entry-delete:hover { color: #c0392b; }
+
+  .month-list { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+  .month-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; font-size: 14px; border-bottom: 1px solid var(--border); }
+  .month-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="header-row">
+      <div class="header-left">
+        <div class="logo-slot" id="logoSlot">
+          <button class="logo-upload-btn" id="logoUploadBtn" title="Upload logo">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </button>
+          <img class="logo-img" id="logoImg" style="display:none" />
+          <button class="logo-remove" id="logoRemoveBtn">✕</button>
+        </div>
+        <input type="file" id="logoFileInput" accept="image/*" style="display:none" />
+        <h1 class="mono">Pustox — Time Tracker</h1>
+      </div>
+      <span class="badge">ZZP</span>
+    </div>
+    <p class="subtitle">Task → start → stop. Everything saves automatically.</p>
+  </header>
+
+  <div class="card" id="timerCard"></div>
+
+  <div class="card total-card">
+    <div>
+      <div class="total-label" id="currentMonthLabel"></div>
+      <div class="total-value mono" id="currentMonthTotal">0.00 h</div>
+    </div>
+    <button class="btn-export" id="exportBtn" disabled>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export CSV
+    </button>
+  </div>
+
+  <div style="margin-bottom: 24px;">
+    <div class="section-label">Entries</div>
+    <div id="entriesList"></div>
+  </div>
+
+  <div id="monthlyBreakdown"></div>
+</div>
+
+<script>
+const STORAGE_KEY = "pustox_time_entries_v1";
+const LOGO_KEY = "pustox_logo_v1";
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function fmtDuration(ms) {
+  const s = Math.floor(ms/1000);
+  return `${pad(Math.floor(s/3600))}:${pad(Math.floor((s%3600)/60))}:${pad(s%60)}`;
+}
+function fmtHours(ms) { return (ms/3600000).toFixed(2); }
+function todayISO() { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function monthKey(dateISO) { return dateISO.slice(0,7); }
+function monthLabel(key) {
+  const [y,m]=key.split("-");
+  const names=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `${names[parseInt(m,10)-1]} ${y}`;
+}
+
+let state = { entries: [], active: null };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = JSON.parse(raw);
+  } catch(e) { console.error(e); }
+  const logo = localStorage.getItem(LOGO_KEY);
+  if (logo) showLogo(logo);
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function showLogo(dataUrl) {
+  document.getElementById("logoImg").src = dataUrl;
+  document.getElementById("logoImg").style.display = "block";
+  document.getElementById("logoUploadBtn").style.display = "none";
+}
+function hideLogo() {
+  document.getElementById("logoImg").style.display = "none";
+  document.getElementById("logoUploadBtn").style.display = "flex";
+}
+
+document.getElementById("logoUploadBtn").addEventListener("click", () => {
+  document.getElementById("logoFileInput").click();
+});
+document.getElementById("logoFileInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    localStorage.setItem(LOGO_KEY, reader.result);
+    showLogo(reader.result);
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById("logoRemoveBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  localStorage.removeItem(LOGO_KEY);
+  hideLogo();
+});
+
+let tickInterval = null;
+let currentDate = todayISO();
+
+function renderTimerCard() {
+  const card = document.getElementById("timerCard");
+  if (!state.active) {
+    card.innerHTML = `
+      <div class="row">
+        <input type="date" id="dateInput" value="${currentDate}" />
+        <input type="text" id="taskInput" placeholder="Task name..." />
+      </div>
+      <div id="errorMsg" class="error" style="display:none"></div>
+      <button class="btn-primary" id="startBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start
+      </button>
+    `;
+    document.getElementById("dateInput").addEventListener("change", (e) => currentDate = e.target.value);
+    document.getElementById("taskInput").addEventListener("keydown", (e) => { if (e.key === "Enter") startTimer(); });
+    document.getElementById("startBtn").addEventListener("click", startTimer);
+    if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+  } else {
+    card.innerHTML = `
+      <div class="timer-meta">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>${state.active.date} · ${state.active.task}</span>
+      </div>
+      <div class="timer-display mono" id="liveTimer">00:00:00</div>
+      <button class="btn-primary btn-stop" id="stopBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16"/></svg>
+        Stop
+      </button>
+    `;
+    document.getElementById("stopBtn").addEventListener("click", stopTimer);
+    updateLiveTimer();
+    tickInterval = setInterval(updateLiveTimer, 1000);
+  }
+}
+
+function updateLiveTimer() {
+  const el = document.getElementById("liveTimer");
+  if (el && state.active) el.textContent = fmtDuration(Date.now() - state.active.startedAt);
+}
+
+function startTimer() {
+  const taskInput = document.getElementById("taskInput");
+  const task = taskInput.value.trim();
+  const errorEl = document.getElementById("errorMsg");
+  if (!task) {
+    errorEl.textContent = "Enter a task name before starting the timer.";
+    errorEl.style.display = "block";
+    return;
+  }
+  state.active = { task, date: currentDate, startedAt: Date.now() };
+  save();
+  renderTimerCard();
+}
+
+function stopTimer() {
+  if (!state.active) return;
+  const endedAt = Date.now();
+  state.entries.unshift({
+    id: `${state.active.startedAt}-${endedAt}`,
+    task: state.active.task,
+    date: state.active.date,
+    startedAt: state.active.startedAt,
+    endedAt,
+    durationMs: endedAt - state.active.startedAt
+  });
+  state.active = null;
+  save();
+  renderTimerCard();
+  renderEntries();
+  renderTotals();
+}
+
+function deleteEntry(id) {
+  state.entries = state.entries.filter(e => e.id !== id);
+  save();
+  renderEntries();
+  renderTotals();
+}
+
+function renderEntries() {
+  const list = document.getElementById("entriesList");
+  const sorted = [...state.entries].sort((a,b) => b.startedAt - a.startedAt);
+  if (sorted.length === 0) {
+    list.innerHTML = `<div class="empty">No entries yet. Start your first timer above.</div>`;
+    return;
+  }
+  list.innerHTML = sorted.map(e => `
+    <div class="entry">
+      <div style="min-width:0; flex:1;">
+        <div class="entry-task">${escapeHtml(e.task)}</div>
+        <div class="entry-date">${e.date}</div>
+      </div>
+      <div class="entry-duration mono">${fmtDuration(e.durationMs)}</div>
+      <button class="entry-delete" onclick="deleteEntry('${e.id}')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    </div>
+  `).join("");
+}
+
+function escapeHtml(str) {
+  const d = document.createElement("div");
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function renderTotals() {
+  const key = monthKey(todayISO());
+  const total = state.entries.filter(e => monthKey(e.date) === key).reduce((s,e) => s + e.durationMs, 0);
+  document.getElementById("currentMonthLabel").textContent = monthLabel(key);
+  document.getElementById("currentMonthTotal").textContent = `${fmtHours(total)} h`;
+  document.getElementById("exportBtn").disabled = state.entries.length === 0;
+
+  const map = {};
+  for (const e of state.entries) {
+    const k = monthKey(e.date);
+    map[k] = (map[k] || 0) + e.durationMs;
+  }
+  const entries = Object.entries(map).sort((a,b) => a[0] < b[0] ? 1 : -1);
+  const el = document.getElementById("monthlyBreakdown");
+  if (entries.length === 0) { el.innerHTML = ""; return; }
+  el.innerHTML = `
+    <div class="section-label">Monthly totals</div>
+    <div class="month-list">
+      ${entries.map(([k,ms]) => `
+        <div class="month-row">
+          <span>${monthLabel(k)}</span>
+          <span class="mono">${fmtHours(ms)} h</span>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const sorted = [...state.entries].sort((a,b) => b.startedAt - a.startedAt);
+  const header = "Date,Task,Start,End,Duration (HH:MM:SS),Duration (decimal hours)\n";
+  const rows = sorted.map(e => {
+    const start = new Date(e.startedAt), end = new Date(e.endedAt);
+    const s = `${pad(start.getHours())}:${pad(start.getMinutes())}:${pad(start.getSeconds())}`;
+    const en = `${pad(end.getHours())}:${pad(end.getMinutes())}:${pad(end.getSeconds())}`;
+    return `${e.date},"${e.task.replace(/"/g,'""')}",${s},${en},${fmtDuration(e.durationMs)},${fmtHours(e.durationMs)}`;
+  });
+  const csv = header + rows.join("\n");
+  const blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `pustox-uren-${todayISO()}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// Init
+load();
+renderTimerCard();
+renderEntries();
+renderTotals();
+
+// PWA service worker registration
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
